@@ -517,7 +517,7 @@ h1, h2, h3, h4, .current-month-display {
 }
 
 .metric-value {
-    font-size: 32px;
+    font-size: 20px;
     font-family: 'Outfit', sans-serif;
     font-weight: 700;
 }
@@ -757,7 +757,7 @@ h1, h2, h3, h4, .current-month-display {
 }
 
 .summary-value {
-    font-size: 16px;
+    font-size: 14px;
     font-family: 'Outfit', sans-serif;
 }
 
@@ -1553,6 +1553,48 @@ h1, h2, h3, h4, .current-month-display {
     justify-content: center;
 }
 
+.lightbox-nav {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 50%;
+    color: #fff;
+    cursor: pointer;
+    z-index: 2002;
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: background-color var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast);
+}
+
+.lightbox-nav:hover:not(:disabled) {
+    background: rgba(99, 102, 241, 0.85);
+}
+
+.lightbox-nav:active:not(:disabled) {
+    transform: translateY(-50%) scale(0.94);
+}
+
+.lightbox-nav:disabled {
+    opacity: 0.25;
+    cursor: default;
+    pointer-events: none;
+}
+
+.lightbox-prev {
+    left: 12px;
+}
+
+.lightbox-next {
+    right: 12px;
+}
+
 .lightbox-content {
     flex: 1;
     display: flex;
@@ -1952,10 +1994,11 @@ h1, h2, h3, h4, .current-month-display {
 .simulation-chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 4px 8px;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Outfit', sans-serif;
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
     background: rgba(99, 102, 241, 0.08);
     border: 1px solid rgba(99, 102, 241, 0.15);
@@ -1964,6 +2007,18 @@ h1, h2, h3, h4, .current-month-display {
     margin-top: 6px;
     animation: pulse-glow 2s infinite ease-in-out;
     transition: var(--transition-fast);
+}
+
+.balance-card .simulation-chip {
+    font-size: 30px;
+    padding: 8px 14px;
+    gap: 10px;
+}
+
+.day-summary-footer .simulation-chip {
+    font-size: 20px;
+    padding: 4px 10px;
+    gap: 6px;
 }
 
 .simulation-chip.positive {

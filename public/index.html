@@ -531,7 +531,7 @@
                 <input type="hidden" id="abono-id">
                 
                 <!-- Data do Abono -->
-                <div class="form-group">
+                <div class="form-group" id="abono-date-group">
                     <label for="abono-date">Data do Afastamento</label>
                     <input type="date" id="abono-date" required>
                 </div>
@@ -563,19 +563,25 @@
                     </div>
                 </div>
 
-                <!-- Recorrência (Repetição) -->
+                <!-- Recorrência -->
                 <div id="abono-recurrence-group" class="form-group">
-                    <label for="abono-recurrence">Repetir (Recorrência)</label>
+                    <label for="abono-recurrence">Recorrente</label>
                     <select id="abono-recurrence">
-                        <option value="none" selected>Não repetir</option>
+                        <option value="none" selected>Não</option>
                         <option value="weekly">Semanalmente (neste dia)</option>
                         <option value="weekdays">Todos os dias úteis (Segunda a Sexta)</option>
                         <option value="daily">Diariamente</option>
                     </select>
                 </div>
-                <div id="abono-recurrence-end-group" class="form-group hidden">
-                    <label for="abono-recurrence-end">Repetir até</label>
-                    <input type="date" id="abono-recurrence-end">
+                <div id="abono-recurrence-dates-group" class="hidden" style="display: flex; gap: 8px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="abono-recurrence-start">Data de Início</label>
+                        <input type="date" id="abono-recurrence-start">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="abono-recurrence-end">Data de Fim</label>
+                        <input type="date" id="abono-recurrence-end">
+                    </div>
                 </div>
 
                 <!-- Comprovante (Foto do atestado/papel) -->
@@ -699,6 +705,13 @@
     <div id="lightbox-modal" class="lightbox-overlay hidden">
         <button class="lightbox-close" id="btn-close-lightbox" title="Fechar">
             <svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+
+        <button class="lightbox-nav lightbox-prev hidden" id="btn-lightbox-prev" title="Foto anterior">
+            <svg viewBox="0 0 24 24" width="28" height="28" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <button class="lightbox-nav lightbox-next hidden" id="btn-lightbox-next" title="Próxima foto">
+            <svg viewBox="0 0 24 24" width="28" height="28" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
         
         <div class="lightbox-content">

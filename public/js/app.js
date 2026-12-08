@@ -112,6 +112,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Referências - Lightbox
     const domLightboxModal = document.getElementById('lightbox-modal');
     const domBtnCloseLightbox = document.getElementById('btn-close-lightbox');
+    const domBtnLightboxPrev = document.getElementById('btn-lightbox-prev');
+    const domBtnLightboxNext = document.getElementById('btn-lightbox-next');
     const domLightboxImg = document.getElementById('lightbox-img');
     const domLightboxDate = document.getElementById('lightbox-date');
     const domLightboxTime = document.getElementById('lightbox-time');
@@ -161,6 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const domBtnCloseAbonoModal = document.getElementById('btn-close-abono-modal');
     const domAbonoForm = document.getElementById('abono-form');
     const domAbonoId = document.getElementById('abono-id');
+    const domAbonoDateGroup = document.getElementById('abono-date-group');
     const domAbonoDate = document.getElementById('abono-date');
     const domAbonoReason = document.getElementById('abono-reason');
     const domAbonoType = document.getElementById('abono-type');
@@ -169,7 +172,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const domAbonoEndTime = document.getElementById('abono-end-time');
     const domAbonoRecurrenceGroup = document.getElementById('abono-recurrence-group');
     const domAbonoRecurrence = document.getElementById('abono-recurrence');
-    const domAbonoRecurrenceEndGroup = document.getElementById('abono-recurrence-end-group');
+    const domAbonoRecurrenceDatesGroup = document.getElementById('abono-recurrence-dates-group');
+    const domAbonoRecurrenceStart = document.getElementById('abono-recurrence-start');
     const domAbonoRecurrenceEnd = document.getElementById('abono-recurrence-end');
     const domAbonoPhotoInput = document.getElementById('abono-photo-input');
     const domAbonoCameraInput = document.getElementById('abono-camera-input');
@@ -656,11 +660,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 });
 
                 // Registra cliques na miniatura da foto para abrir lightbox
+                const todayPhotos = todayPunches.filter(x => x.photo);
                 domHomePunchesList.querySelectorAll('.receipt-thumbnail').forEach(thumb => {
                     thumb.addEventListener('click', () => {
                         const pid = thumb.getAttribute('data-id');
                         const p = todayPunches.find(x => x.id === pid);
-                        if (p) openLightbox(p);
+                        if (p) openLightbox(p, todayPhotos);
                     });
                 });
 
@@ -711,11 +716,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                     });
                 });
 
-                // Cálculo diário considerando abonos
+                // Cálculo diário consolidado considerando abonos (atualiza apenas com ciclo fechado)
                 const standardJourney = state.currentUser.journey;
-                const result = calculateDayWorkedAndExpected(todayPunches, todayAbono, standardJourney);
-                const workedToday = result.workedMinutes;
-                const balanceToday = result.balance;
+                let workedToday = 0;
+                let balanceToday = 0;
+                if (todayPunches.length >= 2) {
+                    const result = calculateDayWorkedAndExpected(todayPunches, todayAbono, standardJourney);
+                    workedToday = result.workedMinutes;
+                    balanceToday = result.balance;
+                }
 
                 domHomeDayWorked.textContent = formatMinutesToHoursText(workedToday);
                 domHomeDayBalance.textContent = formatBalanceText(balanceToday, true);
@@ -747,6 +756,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const now = new Date();
         const currentYear = now.getFullYear();
         const currentMonth = now.getMonth(); // 0-indexed
+        const todayStr = now.toLocaleDateString('pt-BR');
+        const todayEnd = new Date(currentYear, currentMonth, now.getDate(), 23, 59, 59, 999);
 
         // Agrupar todos os pontos por dia local (geral, de todo o histórico)
         const punchesByDay = new Map();
@@ -759,11 +770,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             punchesByDay.get(pDateStr).push(p);
         });
 
-        // Agrupar abonos por dia local
+        // Agrupar abonos por dia local (ignorando datas futuras no saldo da tela inicial)
         const abonosByDay = new Map();
         allAbonos.forEach(a => {
             if (!a) return;
-            const aDateStr = new Date(a.timestamp).toLocaleDateString('pt-BR');
+            const aDate = new Date(a.timestamp);
+            if (aDate > todayEnd) return;
+            const aDateStr = aDate.toLocaleDateString('pt-BR');
             abonosByDay.set(aDateStr, a);
         });
 
@@ -780,6 +793,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const dayPunches = punchesByDay.get(dayDateStr) || [];
             dayPunches.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+            // No dia de hoje, o saldo consolidado só contabiliza após ao menos um ciclo fechado (entrada+saída)
+            if (dayDateStr === todayStr && dayPunches.length < 2) {
+                return;
+            }
             
             const dayAbono = abonosByDay.get(dayDateStr);
             const standardJourney = state.currentUser.journey;
@@ -849,9 +867,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const journeyMinutes = state.currentUser.journey;
 
-        // Pré-calculo estático dos outros dias do mês em segundos
-        const todayResult = calculateDayWorkedAndExpected(todayPunches, todayAbono, journeyMinutes);
-        const currentDayBalanceMin = todayResult.balance;
+        // Pré-calculo estático dos outros dias em segundos (respeitando o saldo consolidado de hoje)
+        const currentDayBalanceMin = todayPunches.length >= 2
+            ? calculateDayWorkedAndExpected(todayPunches, todayAbono, journeyMinutes).balance
+            : 0;
         const otherDaysBalanceMin = totalBalance - currentDayBalanceMin;
         const otherDaysBalanceSec = otherDaysBalanceMin * 60;
 
@@ -860,20 +879,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             const simulatedDayBalanceSec = sim.balanceSeconds;
             const simulatedTotalBalanceSec = otherDaysBalanceSec + simulatedDayBalanceSec;
 
-            // Atualiza chip de simulação do dia
+            // Atualiza chip de simulação do dia (somente ícone + tempo)
             if (domDaySimulated) {
                 domDaySimulated.innerHTML = `
-                    <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" class="timer-icon"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                    Se bater agora: ${formatSimulatedBalanceText(simulatedDayBalanceSec)}
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" class="timer-icon"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    ${formatSimulatedBalanceText(simulatedDayBalanceSec)}
                 `;
                 domDaySimulated.className = 'simulation-chip ' + (simulatedDayBalanceSec >= 0 ? 'positive' : 'negative');
             }
 
-            // Atualiza chip de simulação do mês
+            // Atualiza chip de simulação do mês (somente ícone + tempo)
             if (domMonthSimulated) {
                 domMonthSimulated.innerHTML = `
-                    <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" class="timer-icon"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                    Projeção se bater agora: ${formatSimulatedBalanceText(simulatedTotalBalanceSec)}
+                    <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" class="timer-icon"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    ${formatSimulatedBalanceText(simulatedTotalBalanceSec)}
                 `;
                 domMonthSimulated.className = 'simulation-chip ' + (simulatedTotalBalanceSec >= 0 ? 'positive' : 'negative');
             }
@@ -1176,7 +1195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     `;
 
                     wrapper.addEventListener('click', () => {
-                        openLightbox(punch);
+                        openLightbox(punch, dayPunches);
                     });
 
                     grid.appendChild(wrapper);
@@ -1673,24 +1692,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ==========================================================================
     // LIGHTBOX VISUALIZADOR DE FOTO DE COMPROVANTE
     // ==========================================================================
-    
-    function openLightbox(punch) {
-        if (!punch.photo) return;
+
+    const lightboxState = {
+        items: [],
+        index: 0
+    };
+
+    function renderLightboxCurrent() {
+        const punch = lightboxState.items[lightboxState.index];
+        if (!punch || !punch.photo) return;
 
         const dateObj = new Date(punch.timestamp);
-        
+
         domLightboxImg.src = punch.photo;
-        
+
         domLightboxDate.textContent = dateObj.toLocaleDateString('pt-BR', {
-            weekday: 'long', 
-            day: 'numeric', 
-            month: 'long', 
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
             year: 'numeric'
         });
 
         if (punch.isAbono) {
-            const abonoDesc = punch.abonoType === 'day' 
-                ? 'Abono Integral' 
+            const abonoDesc = punch.abonoType === 'day'
+                ? 'Abono Integral'
                 : `Abono Período (${punch.abonoStart} - ${punch.abonoEnd})`;
             domLightboxTime.textContent = `${abonoDesc} [${punch.reason}]`;
         } else {
@@ -1700,12 +1725,80 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
         }
 
+        const hasMultiple = lightboxState.items.length > 1;
+        if (domBtnLightboxPrev && domBtnLightboxNext) {
+            if (!hasMultiple) {
+                domBtnLightboxPrev.classList.add('hidden');
+                domBtnLightboxNext.classList.add('hidden');
+            } else {
+                domBtnLightboxPrev.classList.remove('hidden');
+                domBtnLightboxNext.classList.remove('hidden');
+                domBtnLightboxPrev.disabled = lightboxState.index <= 0;
+                domBtnLightboxNext.disabled = lightboxState.index >= lightboxState.items.length - 1;
+            }
+        }
+    }
+
+    function openLightbox(punch, dayPhotos = null) {
+        if (!punch || !punch.photo) return;
+
+        const validList = Array.isArray(dayPhotos)
+            ? dayPhotos.filter(x => x && x.photo)
+            : [];
+
+        if (validList.length > 0) {
+            lightboxState.items = validList;
+            const foundIdx = validList.findIndex(x => x.id === punch.id);
+            lightboxState.index = foundIdx >= 0 ? foundIdx : 0;
+        } else {
+            lightboxState.items = [punch];
+            lightboxState.index = 0;
+        }
+
+        renderLightboxCurrent();
         domLightboxModal.classList.remove('hidden');
     }
 
-    domBtnCloseLightbox.addEventListener('click', () => {
+    function closeLightbox() {
         domLightboxModal.classList.add('hidden');
         domLightboxImg.src = '';
+        lightboxState.items = [];
+        lightboxState.index = 0;
+    }
+
+    if (domBtnLightboxPrev) {
+        domBtnLightboxPrev.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (lightboxState.index > 0) {
+                lightboxState.index--;
+                renderLightboxCurrent();
+            }
+        });
+    }
+
+    if (domBtnLightboxNext) {
+        domBtnLightboxNext.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (lightboxState.index < lightboxState.items.length - 1) {
+                lightboxState.index++;
+                renderLightboxCurrent();
+            }
+        });
+    }
+
+    domBtnCloseLightbox.addEventListener('click', closeLightbox);
+
+    document.addEventListener('keydown', (e) => {
+        if (domLightboxModal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+            closeLightbox();
+        } else if (e.key === 'ArrowLeft' && lightboxState.index > 0) {
+            lightboxState.index--;
+            renderLightboxCurrent();
+        } else if (e.key === 'ArrowRight' && lightboxState.index < lightboxState.items.length - 1) {
+            lightboxState.index++;
+            renderLightboxCurrent();
+        }
     });
 
     // ==========================================================================
@@ -2675,7 +2768,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     function updateRecurrenceOptionText() {
-        const dateVal = domAbonoDate.value;
+        const isRecurrent = domAbonoRecurrence.value !== 'none';
+        const dateVal = isRecurrent
+            ? (domAbonoRecurrenceStart.value || domAbonoDate.value)
+            : domAbonoDate.value;
         if (!dateVal) return;
         const [y, m, d] = dateVal.split('-').map(Number);
         const dateObj = new Date(y, m - 1, d, 12, 0, 0);
@@ -2716,13 +2812,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     domAbonoDate.addEventListener('change', updateRecurrenceOptionText);
+    domAbonoRecurrenceStart.addEventListener('change', updateRecurrenceOptionText);
     
     domAbonoRecurrence.addEventListener('change', () => {
         if (domAbonoRecurrence.value !== 'none') {
-            domAbonoRecurrenceEndGroup.classList.remove('hidden');
+            domAbonoDateGroup.classList.add('hidden');
+            domAbonoDate.required = false;
+            domAbonoRecurrenceDatesGroup.classList.remove('hidden');
+            domAbonoRecurrenceStart.required = true;
+            domAbonoRecurrenceEnd.required = true;
+            if (!domAbonoRecurrenceStart.value && domAbonoDate.value) {
+                domAbonoRecurrenceStart.value = domAbonoDate.value;
+            }
         } else {
-            domAbonoRecurrenceEndGroup.classList.add('hidden');
+            domAbonoDateGroup.classList.remove('hidden');
+            domAbonoDate.required = true;
+            domAbonoRecurrenceDatesGroup.classList.add('hidden');
+            domAbonoRecurrenceStart.required = false;
+            domAbonoRecurrenceEnd.required = false;
         }
+        updateRecurrenceOptionText();
     });
 
     // Salvar Abono
@@ -2734,21 +2843,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         const startTime = domAbonoStartTime.value;
         const endTime = domAbonoEndTime.value;
         const recurrence = domAbonoRecurrence.value;
+        const recurrenceStart = domAbonoRecurrenceStart.value;
         const recurrenceEnd = domAbonoRecurrenceEnd.value;
 
-        if (!dateStr || !reason) {
-            showToast("Preencha a data e o motivo.");
+        if (!reason) {
+            showToast("Preencha o motivo.");
             return;
         }
 
         // Se for gravação com recorrência (apenas para novos registros)
         if (!domAbonoId.value && recurrence !== 'none') {
-            if (!recurrenceEnd) {
-                showToast("Preencha a data limite para a repetição.");
+            if (!recurrenceStart || !recurrenceEnd) {
+                showToast("Preencha a data de início e a data de fim da recorrência.");
+                return;
+            }
+            if (recurrenceStart > recurrenceEnd) {
+                showToast("A data de início deve ser anterior ou igual à data de fim.");
                 return;
             }
             
-            const dates = getRecurrenceDates(dateStr, recurrenceEnd, recurrence);
+            const dates = getRecurrenceDates(recurrenceStart, recurrenceEnd, recurrence);
             if (dates.length === 0) {
                 showToast("Nenhuma data encontrada no período selecionado.");
                 return;
@@ -2823,6 +2937,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const y = now.getFullYear();
             const m = String(now.getMonth() + 1).padStart(2, '0');
             const d = String(now.getDate()).padStart(2, '0');
+            domAbonoDateGroup.classList.remove('hidden');
+            domAbonoDate.required = true;
             domAbonoDate.value = `${y}-${m}-${d}`;
             
             domAbonoType.value = 'day';
@@ -2831,7 +2947,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Configurações de recorrência
             domAbonoRecurrenceGroup.classList.remove('hidden');
             domAbonoRecurrence.value = 'none';
-            domAbonoRecurrenceEndGroup.classList.add('hidden');
+            domAbonoRecurrenceDatesGroup.classList.add('hidden');
+            domAbonoRecurrenceStart.required = false;
+            domAbonoRecurrenceEnd.required = false;
+            domAbonoRecurrenceStart.value = `${y}-${m}-${d}`;
             // Data limite padrão: último dia do mês atual
             const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
             const lastY = lastDay.getFullYear();
@@ -2850,6 +2969,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const y = date.getFullYear();
             const m = String(date.getMonth() + 1).padStart(2, '0');
             const d = String(date.getDate()).padStart(2, '0');
+            domAbonoDateGroup.classList.remove('hidden');
+            domAbonoDate.required = true;
             domAbonoDate.value = `${y}-${m}-${d}`;
             
             domAbonoType.value = abono.abonoType;
@@ -2863,7 +2984,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             
             // Esconde recorrência na edição
             domAbonoRecurrenceGroup.classList.add('hidden');
-            domAbonoRecurrenceEndGroup.classList.add('hidden');
+            domAbonoRecurrenceDatesGroup.classList.add('hidden');
+            domAbonoRecurrenceStart.required = false;
+            domAbonoRecurrenceEnd.required = false;
             
             if (abono.photo) {
                 state.currentAbonoPhoto = abono.photo;
@@ -2970,12 +3093,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const id = thumb.getAttribute('data-id');
                     const abono = monthAbonos.find(x => x.id === id);
                     if (abono) {
-                        domLightboxImg.src = abono.photo;
-                        domLightboxDate.textContent = new Date(abono.timestamp).toLocaleDateString('pt-BR', {
-                            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-                        });
-                        domLightboxTime.textContent = `Abono (${abono.reason})`;
-                        domLightboxModal.classList.remove('hidden');
+                        openLightbox(abono);
                     }
                 });
             });
