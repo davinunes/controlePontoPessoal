@@ -2145,11 +2145,42 @@ h1, h2, h3, h4, .current-month-display {
 }
 
 /* Estilos da Tela de Abonos */
+.abonos-bulk-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    margin-top: 12px;
+    border: 1px solid var(--border-glass);
+    background-color: rgba(255, 255, 255, 0.02);
+    min-height: 44px;
+}
+
+.abonos-select-all-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.abono-checkbox-input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
 .abonos-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    margin-top: 16px;
+    margin-top: 12px;
     padding-bottom: 90px; /* Evita que o bottom nav cubra a lista */
 }
 
@@ -2162,6 +2193,11 @@ h1, h2, h3, h4, .current-month-display {
     border: 1px solid var(--border-glass);
     background-color: rgba(255, 255, 255, 0.01);
     transition: var(--transition-fast);
+}
+
+.abono-card.selected {
+    border-color: rgba(99, 102, 241, 0.45);
+    background-color: rgba(99, 102, 241, 0.06);
 }
 
 .abono-card:hover {

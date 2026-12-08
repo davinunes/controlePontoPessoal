@@ -152,6 +152,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const domAbonosPrevMonth = document.getElementById('abonos-prev-month');
     const domAbonosNextMonth = document.getElementById('abonos-next-month');
     const domAbonosListContainer = document.getElementById('abonos-list-container');
+    const domAbonosBulkBar = document.getElementById('abonos-bulk-bar');
+    const domAbonosSelectAll = document.getElementById('abonos-select-all');
+    const domBtnDeleteSelectedAbonos = document.getElementById('btn-delete-selected-abonos');
+    const domBtnDeleteSelectedAbonosText = document.getElementById('btn-delete-selected-abonos-text');
     const domBtnAddAbonoTrigger = document.getElementById('btn-add-abono-trigger');
     const domBtnExportPdf = document.getElementById('btn-export-pdf');
     const domBtnDownloadJson = document.getElementById('btn-download-json');
@@ -1534,12 +1538,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         domConfirmMessage.textContent = message;
         domConfirmModal.classList.remove('hidden');
         
-        // Remove listeners antigos clonando os botões
-        const newYes = domBtnConfirmYes.cloneNode(true);
-        const newNo = domBtnConfirmNo.cloneNode(true);
+        // Busca os botões atuais no DOM e remove listeners antigos clonando-os
+        const currentYes = document.getElementById('btn-confirm-yes');
+        const currentNo = document.getElementById('btn-confirm-no');
+        if (!currentYes || !currentNo) return;
+
+        const newYes = currentYes.cloneNode(true);
+        const newNo = currentNo.cloneNode(true);
         
-        domBtnConfirmYes.parentNode.replaceChild(newYes, domBtnConfirmYes);
-        domBtnConfirmNo.parentNode.replaceChild(newNo, domBtnConfirmNo);
+        currentYes.parentNode.replaceChild(newYes, currentYes);
+        currentNo.parentNode.replaceChild(newNo, currentNo);
         
         // Adiciona listeners aos novos botões
         newYes.addEventListener('click', () => {
@@ -3008,10 +3016,76 @@ document.addEventListener('DOMContentLoaded', async () => {
         clearAbonoPhotoSelection();
     }
 
+    const selectedAbonoIds = new Set();
+
+    function updateAbonosBulkUI(totalCount) {
+        const selectedCount = selectedAbonoIds.size;
+        if (domAbonosSelectAll) {
+            domAbonosSelectAll.checked = totalCount > 0 && selectedCount === totalCount;
+            domAbonosSelectAll.indeterminate = selectedCount > 0 && selectedCount < totalCount;
+        }
+        if (domBtnDeleteSelectedAbonos && domBtnDeleteSelectedAbonosText) {
+            if (selectedCount > 0) {
+                domBtnDeleteSelectedAbonos.classList.remove('hidden');
+                domBtnDeleteSelectedAbonosText.textContent = `Excluir (${selectedCount})`;
+            } else {
+                domBtnDeleteSelectedAbonos.classList.add('hidden');
+            }
+        }
+    }
+
+    if (domAbonosSelectAll) {
+        domAbonosSelectAll.addEventListener('change', () => {
+            const checkboxes = domAbonosListContainer.querySelectorAll('.abono-select-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = domAbonosSelectAll.checked;
+                const id = cb.getAttribute('data-id');
+                const card = cb.closest('.abono-card');
+                if (domAbonosSelectAll.checked) {
+                    selectedAbonoIds.add(id);
+                    if (card) card.classList.add('selected');
+                } else {
+                    selectedAbonoIds.delete(id);
+                    if (card) card.classList.remove('selected');
+                }
+            });
+            updateAbonosBulkUI(checkboxes.length);
+        });
+    }
+
+    if (domBtnDeleteSelectedAbonos) {
+        domBtnDeleteSelectedAbonos.addEventListener('click', () => {
+            const idsToDelete = Array.from(selectedAbonoIds);
+            if (idsToDelete.length === 0) return;
+
+            const label = idsToDelete.length === 1
+                ? "Deseja realmente excluir 1 abono selecionado?"
+                : `Deseja realmente excluir os ${idsToDelete.length} abonos selecionados?`;
+
+            showConfirmModal("Excluir Abonos", label, async () => {
+                try {
+                    for (const id of idsToDelete) {
+                        await window.dbService.deletePunch(id);
+                    }
+                    showToast(idsToDelete.length === 1
+                        ? "Abono removido com sucesso."
+                        : `${idsToDelete.length} abonos removidos com sucesso.`);
+                    renderAbonos();
+                    window.syncService.triggerAutoSync();
+                } catch (err) {
+                    showToast("Erro ao excluir abonos: " + err);
+                }
+            });
+        });
+    }
+
     async function renderAbonos() {
         const username = state.currentUser.username;
         const year = state.abonosMonth.getFullYear();
         const month = state.abonosMonth.getMonth();
+
+        selectedAbonoIds.clear();
+        updateAbonosBulkUI(0);
 
         domAbonosMonthLabel.textContent = state.abonosMonth.toLocaleDateString('pt-BR', { 
             month: 'long', 
@@ -3031,6 +3105,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             domAbonosListContainer.innerHTML = '';
 
             if (monthAbonos.length === 0) {
+                if (domAbonosBulkBar) domAbonosBulkBar.classList.add('hidden');
                 domAbonosListContainer.innerHTML = `
                     <div class="empty-state">
                         <div class="empty-state-icon">
@@ -3042,6 +3117,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 `;
                 return;
             }
+
+            if (domAbonosBulkBar) domAbonosBulkBar.classList.remove('hidden');
 
             monthAbonos.forEach(a => {
                 const date = new Date(a.timestamp);
@@ -3056,6 +3133,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 card.className = 'abono-card glass';
                 card.innerHTML = `
                     <div class="abono-info-left">
+                        <input type="checkbox" class="abono-checkbox-input abono-select-checkbox" data-id="${a.id}" aria-label="Selecionar abono">
                         <div class="abono-date-badge">
                             <span class="abono-date-day">${day}</span>
                             <span class="abono-date-month">${weekday}</span>
@@ -3086,6 +3164,23 @@ document.addEventListener('DOMContentLoaded', async () => {
                 `;
 
                 domAbonosListContainer.appendChild(card);
+            });
+
+            // Registrar seleção múltipla nos checkboxes
+            domAbonosListContainer.querySelectorAll('.abono-select-checkbox').forEach(cb => {
+                cb.addEventListener('click', (e) => e.stopPropagation());
+                cb.addEventListener('change', () => {
+                    const id = cb.getAttribute('data-id');
+                    const card = cb.closest('.abono-card');
+                    if (cb.checked) {
+                        selectedAbonoIds.add(id);
+                        if (card) card.classList.add('selected');
+                    } else {
+                        selectedAbonoIds.delete(id);
+                        if (card) card.classList.remove('selected');
+                    }
+                    updateAbonosBulkUI(monthAbonos.length);
+                });
             });
 
             // Registrar cliques nas miniaturas para lightbox

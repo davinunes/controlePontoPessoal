@@ -250,6 +250,18 @@
                     </div>
                 </div>
 
+                <!-- Barra de Seleção em Lote de Abonos -->
+                <div id="abonos-bulk-bar" class="abonos-bulk-bar glass hidden">
+                    <label class="abonos-select-all-label">
+                        <input type="checkbox" id="abonos-select-all" class="abono-checkbox-input">
+                        <span>Selecionar todos</span>
+                    </label>
+                    <button type="button" class="btn btn-danger btn-small hidden" id="btn-delete-selected-abonos" style="padding: 6px 12px; font-size: 12px;">
+                        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        <span id="btn-delete-selected-abonos-text">Excluir (0)</span>
+                    </button>
+                </div>
+
                 <!-- Lista de Abonos do Mês -->
                 <div class="abonos-list" id="abonos-list-container">
                     <!-- Gerado Dinamicamente -->

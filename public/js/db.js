@@ -261,7 +261,8 @@ class AppDB {
             request.onsuccess = () => {
                 const punch = request.result;
                 if (!punch) {
-                    reject("Ponto não encontrado.");
+                    // Registro já removido localmente (ex.: após sincronização)
+                    resolve(null);
                 } else {
                     punch.deleted = true;
                     punch.synced = false; // Precisa sincronizar a exclusão com o servidor
