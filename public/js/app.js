@@ -2800,7 +2800,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const day = current.getDay();
                 match = day >= 1 && day <= 5;
             } else if (type === 'daily') {
-                match = true;
+                const day = current.getDay();
+                match = day >= 1 && day <= 5; // Pula sábado (6) e domingo (0)
             }
             
             if (match) {
